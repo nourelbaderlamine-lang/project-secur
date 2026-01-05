@@ -1,0 +1,79 @@
+# ---------------- FIREWALL RULES ----------------
+BLOCKED_IPS = []
+BLOCKED_PORTS = [22]
+ALLOWED_PROTOCOLS = ["TCP", "HTTP"]
+
+MAX_REQUESTS = 5
+traffic_counter = {}
+
+# ---------------- FIREWALL ----------------
+def firewall(packet):
+    if packet["src_ip"] in BLOCKED_IPS:
+        return "BLOCKED: IP"
+
+    if packet["port"] in BLOCKED_PORTS:
+        return "BLOCKED: PORT"
+
+    if packet["protocol"] not in ALLOWED_PROTOCOLS:
+        return "BLOCKED: PROTOCOL"
+
+    return "ALLOWED"
+
+# ---------------- IDS ----------------
+def ids(packet):
+    ip = packet["src_ip"]
+
+    if ip not in traffic_counter:
+        traffic_counter[ip] = 1
+    else:
+        traffic_counter[ip] += 1
+
+    if traffic_counter[ip] > MAX_REQUESTS:
+        return "ALERT"
+
+    return "NORMAL"
+
+# ---------------- IPS ----------------
+def ips(packet, ids_result):
+    ip = packet["src_ip"]
+
+    if ids_result == "ALERT":
+        if ip not in BLOCKED_IPS:
+            BLOCKED_IPS.append(ip)
+        return "IP BLOCKED"
+
+    return "NO ACTION"
+
+# ---------------- SIMULATION ----------------
+def simulate(traffic):
+    for packet in traffic:
+        print("\nPacket:", packet)
+
+        fw = firewall(packet)
+        print("Firewall:", fw)
+
+        if fw == "ALLOWED":
+            ids_result = ids(packet)
+            print("IDS:", ids_result)
+
+            ips_result = ips(packet, ids_result)
+            print("IPS:", ips_result)
+
+# ---------------- TRAFFIC ----------------
+def normal_traffic():
+    return [
+        {"src_ip": "192.168.1.2", "port": 80, "protocol": "HTTP"},
+        {"src_ip": "192.168.1.3", "port": 443, "protocol": "TCP"},
+    ]
+
+def attack_traffic():
+    return [{"src_ip": "10.0.0.5", "port": 80, "protocol": "HTTP"}] * 7
+
+# ---------------- MAIN ----------------
+print("NORMAL TRAFFIC")
+simulate(normal_traffic())
+
+traffic_counter.clear()
+
+print("\nATTACK TRAFFIC")
+simulate(attack_traffic())
